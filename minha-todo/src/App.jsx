@@ -1,122 +1,102 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState, useEffect } from 'react';
+
+const HEADERS = {
+  'X-Parse-Application-Id': import.meta.env.VITE_APP_ID,
+  'X-Parse-REST-API-Key': import.meta.env.VITE_REST_KEY,
+  'Content-Type': 'application/json'
+};
+const URL = 'https://parseapi.back4app.com/parse/classes/Tarefa';
 
 function App() {
-  const [count, setCount] = useState(0)
+  console.log('APP_ID:', import.meta.env.VITE_APP_ID, '| REST_KEY:', import.meta.env.VITE_REST_KEY);
+  const [tarefas, setTarefas] = useState([]);
+  const [novoTitulo, setNovoTitulo] = useState('');
+
+  // READ (GET): carrega as tarefas ao abrir a página
+  useEffect(() => {
+    fetch(URL, { headers: HEADERS })
+      .then(r => r.json())
+      .then(dados => setTarefas(dados.results));
+  }, []);
+
+  // CREATE (POST): salva a nova tarefa no Back4App
+  function adicionar() {
+    if (novoTitulo.trim() === '') return;
+
+    fetch(URL, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ titulo: novoTitulo, concluida: false })
+    })
+      .then(r => r.json())
+      .then(dados => {
+        setTarefas(atuais => [
+          ...atuais,
+          { objectId: dados.objectId, titulo: novoTitulo, concluida: false }
+        ]);
+        setNovoTitulo('');
+      });
+  }
+
+  // UPDATE (PUT): marca ou desmarca a tarefa como concluída
+  function alternar(tarefa) {
+    const novoValor = !tarefa.concluida;
+
+    fetch(`${URL}/${tarefa.objectId}`, {
+      method: 'PUT',
+      headers: HEADERS,
+      body: JSON.stringify({ concluida: novoValor })
+    })
+      .then(r => r.json())
+      .then(() => {
+        setTarefas(atuais =>
+          atuais.map(t =>
+            t.objectId === tarefa.objectId ? { ...t, concluida: novoValor } : t
+          )
+        );
+      });
+  }
+
+  // DELETE: apaga do Back4App e da lista
+  function excluir(objectId) {
+    fetch(`${URL}/${objectId}`, { method: 'DELETE', headers: HEADERS })
+      .then(() => {
+        setTarefas(atuais => atuais.filter(t => t.objectId !== objectId));
+      });
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div style={{ maxWidth: 400, margin: '40px auto', fontFamily: 'sans-serif' }}>
+      <h1>Minha To-Do</h1>
 
-      <div className="ticks"></div>
+      <input
+        value={novoTitulo}
+        onChange={e => setNovoTitulo(e.target.value)}
+        placeholder="Nova tarefa"
+      />
+      <button onClick={adicionar}>Adicionar</button>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <ul>
+        {tarefas.map(tarefa => (
+          <li key={tarefa.objectId}>
+            <input
+              type="checkbox"
+              checked={!!tarefa.concluida}
+              onChange={() => alternar(tarefa)}
+            />{' '}
+            <span
+              style={{
+                textDecoration: tarefa.concluida ? 'line-through' : 'none'
+              }}
+            >
+              {tarefa.titulo}
+            </span>{' '}
+            <button onClick={() => excluir(tarefa.objectId)}>Excluir</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
-export default App
+export default App;
